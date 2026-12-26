@@ -1,1 +1,33 @@
-<!doctype html><title>yeongsa</title>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>yeongsa</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header>
+    <nav id="filters" aria-label="Library">
+      <a href="#/" data-filter="all">All</a>
+      <a href="#/movies" data-filter="movies">Movies</a>
+      <a href="#/tv" data-filter="tv">TV</a>
+    </nav>
+    <button id="theme" type="button" title="Light or dark" aria-label="Switch between light and dark">&#9680;</button>
+  </header>
+  <main id="view"></main>
+  <footer>
+    <p id="install" hidden>On iPhone or iPad, tap Share and then “Add to Home Screen” so your place is remembered.</p>
+    <details>
+      <summary>About</summary>
+      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    </details>
+  </footer>
+</body>
+</html>
