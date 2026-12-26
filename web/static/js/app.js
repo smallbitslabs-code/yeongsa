@@ -85,6 +85,26 @@ function continueCard(entry) {
     el('span', { className: 'sub' }, entry.movie ? yearLabel(owner) : episodeName(entry)));
 }
 
+// A slider that scrolls a one-line row. Unlike a browser scrollbar, which
+// phones hide, it looks the same everywhere.
+function scroller(row) {
+  const bar = el('input', { type: 'range', className: 'scroller', min: '0', value: '0' });
+  bar.setAttribute('aria-label', 'Scroll Continue Watching');
+  const update = () => {
+    const hidden = row.scrollWidth - row.clientWidth <= 1;
+    bar.hidden = hidden;
+    if (hidden) return;
+    bar.max = String(row.scrollWidth - row.clientWidth);
+    bar.value = String(row.scrollLeft);
+    bar.style.setProperty('--thumb', `${Math.max(15, (100 * row.clientWidth) / row.scrollWidth)}%`);
+  };
+  bar.addEventListener('input', () => { row.scrollLeft = Number(bar.value); });
+  row.addEventListener('scroll', update, { passive: true });
+  // Also runs when the row is first drawn, folded or resized.
+  new ResizeObserver(update).observe(row);
+  return bar;
+}
+
 function continueSection(filter) {
   const entries = continueWatching(catalog, progress)
     .filter((e) => filter === 'all' || (filter === 'movies') === (e.kind === 'movie'));
@@ -101,13 +121,14 @@ function continueSection(filter) {
     storage.setItem('yeongsa.continue', open ? 'open' : 'folded');
     apply(open);
   });
-  return el('section', { className: 'continue' }, toggle, row);
+  return el('section', { className: 'continue' }, toggle, row, scroller(row));
 }
 
 function libraryPage(filter) {
   const items = listItems(catalog, filter);
   return [
     continueSection(filter),
+    el('h2', { className: 'heading' }, 'Library'),
     items.length
       ? el('div', { className: 'grid' }, ...items.map(posterCard))
       : el('p', { className: 'error' }, 'Nothing here yet.'),

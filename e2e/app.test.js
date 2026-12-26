@@ -187,3 +187,61 @@ test('a large library wraps into rows and every tile is the same poster shape', 
     await context.close();
   }
 });
+
+test('continue watching is one line with its own scroller, above a labelled library', async () => {
+  for (const [width, started] of [[1280, 12], [390, 12], [1280, 2]]) {
+    const context = await browser.newContext({ viewport: { width, height: 700 } });
+    const page = await context.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+    await page.route('**/catalog.json', async (route) => {
+      const catalog = await (await route.fetch()).json();
+      const [film] = catalog.movies;
+      catalog.movies = Array.from({ length: 30 }, (_, i) => ({ ...film, id: `m${i}`, title: `Film ${i}` }));
+      await route.fulfill({ json: catalog });
+    });
+    await page.addInitScript((n) => localStorage.setItem('yeongsa.progress.v1', JSON.stringify(
+      Object.fromEntries(Array.from({ length: n }, (_, i) =>
+        [`m${i}`, { at: Date.now() - i, last: `m${i}`, items: { [`m${i}`]: { t: 20, done: false } } }])))), started);
+    await page.goto(base);
+    await page.waitForSelector('.continue .card');
+
+    assert.equal(await page.locator('h2.heading').textContent(), 'Library');
+    assert.ok(await page.evaluate(() => Boolean(document.querySelector('.continue')
+      .compareDocumentPosition(document.querySelector('h2.heading')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    const scroller = page.locator('.continue .scroller');
+    const scrollLeft = () => page.locator('.row').evaluate((r) => r.scrollLeft);
+
+    if (started === 2) {
+      assert.equal(await scroller.isVisible(), false, 'nothing to scroll');
+    } else {
+      await scroller.waitFor();
+      const row = await page.locator('.row').evaluate((r) => ({
+        sideways: r.scrollWidth - r.clientWidth, down: r.scrollHeight - r.clientHeight,
+        nativeBar: r.offsetHeight - r.clientHeight,
+      }));
+      assert.ok(row.sideways > 0 && row.down <= 0, JSON.stringify(row));
+      assert.equal(row.nativeBar, 0, 'the browser scrollbar is hidden');
+
+      // Dragging the scroller moves the row, and the other way round.
+      const box = await scroller.boundingBox();
+      await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
+      await page.waitForFunction(() => document.querySelector('.row').scrollLeft > 0);
+      await page.locator('.row').evaluate((r) => { r.scrollLeft = 0; });
+      await page.waitForFunction(() => document.querySelector('.scroller').value === '0');
+      await scroller.press('End');
+      assert.ok(Math.abs((await scrollLeft()) - row.sideways) <= 1);
+
+      await page.click('.continue-toggle');
+      await scroller.waitFor({ state: 'hidden' });
+      await page.click('.continue-toggle');
+      await scroller.waitFor();
+    }
+    // The library itself scrolls with the page.
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight));
+    assert.equal(await page.locator('.grid').evaluate((g) => g.scrollHeight - g.clientHeight), 0);
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
+});
