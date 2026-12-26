@@ -61,6 +61,8 @@ For a viewer far away, aim for 8 Mbit/s or less.
 ## Run with Docker Compose
 
 You need Docker, a domain name pointing at your server, and ports 80 and 443.
+For every step on a fresh Linux machine, see
+[Install on a Linux server](DEVELOP.md#install-on-a-linux-server).
 
 ```sh
 git clone https://github.com/smallbitslabs-code/yeongsa.git
@@ -90,7 +92,8 @@ To use published images instead of building, set
 
 ### Firewall and certificates
 
-If you only allow some countries, apply that to port 443. **Port 80 must be open
+Docker's published ports bypass `ufw` and `firewalld`, so filter on your router
+or cloud firewall. If you only allow some countries, apply that to port 443. **Port 80 must be open
 to every country**, because Let's Encrypt checks your domain from several places.
 Caddy only answers certificate checks and redirects on that port.
 
@@ -126,8 +129,9 @@ The default is UTC.
 
 ## Posters and titles
 
-With a `TMDB_TOKEN` (the free "API Read Access Token" from
-[themoviedb.org](https://www.themoviedb.org/settings/api)), `prep` downloads
+With a `TMDB_TOKEN` in `.env` (the free "API Read Access Token" from
+[themoviedb.org](https://www.themoviedb.org/settings/api), not the shorter "API
+Key"), `prep` downloads
 posters, backgrounds, years and episode titles for folders it can match. If a
 match is wrong, add the ID to the folder name:
 
