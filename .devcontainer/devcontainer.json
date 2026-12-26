@@ -1,0 +1,10 @@
+{
+  "name": "yeongsa",
+  "image": "mcr.microsoft.com/devcontainers/go:1.27",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && npm ci --ignore-scripts && npx playwright install --with-deps chromium",
+  "forwardPorts": [8080]
+}
