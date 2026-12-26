@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata" // so that TZ works in the log
 
 	"yeongsa/internal/prep"
 	"yeongsa/internal/tmdb"

@@ -77,7 +77,7 @@ function episodeName({ season, episode }) {
 function continueCard(entry) {
   const owner = entry.movie ?? entry.show;
   const id = entry.movie?.id ?? entry.episode.id;
-  const picture = art(owner.backdrop || owner.poster, owner.title, owner.year);
+  const picture = art(owner.poster, owner.title, owner.year);
   if (progress.get(owner.id, id)?.done === false) picture.append(line());
   return el('a', { className: 'card', href: `#/play/${id}` },
     picture,
@@ -219,6 +219,9 @@ try {
   const response = await fetch('/catalog.json');
   if (!response.ok) throw new Error(response.statusText);
   catalog = await response.json();
+  const { version, updated } = catalog.about;
+  document.getElementById('about').textContent =
+    `Yeongsa (영사) is Korean for film projection · version ${version} · library updated ${updated}`;
   playable = index();
   window.addEventListener('hashchange', render);
   render();

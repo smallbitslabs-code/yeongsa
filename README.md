@@ -112,10 +112,17 @@ docker run -d --name yeongsa --restart unless-stopped \
   --read-only -v /path/to/media:/media:ro \
   --user 65534:65534 --cap-drop=ALL --security-opt=no-new-privileges:true \
   --pids-limit=64 --memory=128m --cpus=0.5 \
-  -p 8080:8080 yeongsa-web
+  -e TZ=Europe/London -p 8080:8080 yeongsa-web
 ```
 
 Without `prep`, only MP4 and WebM files are shown, and without their length.
+
+## Time zone
+
+The bottom of the page shows the version and when the library was last scanned
+(the last restart). Set `TZ` to a zone name such as `Europe/London` or
+`Australia/Sydney`, in `.env` for Compose or with `-e TZ=...` for `docker run`.
+The default is UTC.
 
 ## Posters and titles
 

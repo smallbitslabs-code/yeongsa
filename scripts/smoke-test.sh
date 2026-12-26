@@ -18,7 +18,7 @@ docker run --rm --user "$user" -v "$media:/media" --entrypoint ffmpeg "$prep" -v
 docker run --rm --user "$user" -v "$media:/media" "$prep"
 
 docker run -d --name "$name" --read-only -v "$media:/media:ro" --user 65534:65534 \
-  --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=64 --memory=128m --cpus=0.5 \
+  --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=64 --memory=128m --cpus=0.5 -e TZ=Asia/Seoul \
   -p 127.0.0.1:18080:8080 "$web" >/dev/null
 
 base=http://127.0.0.1:18080
@@ -28,6 +28,8 @@ for _ in $(seq 30); do
 done
 url=$(curl -fsS --noproxy '*' "$base/catalog.json" | grep -o '"url":"/v/[0-9a-f]*"' | cut -d'"' -f4)
 [ -n "$url" ] || { echo "no video in the catalog"; docker logs "$name"; exit 1; }
+# The image has no system time zone files, so this checks the built-in ones.
+curl -fsS --noproxy '*' "$base/catalog.json" | grep -q '"updated":"[^"]*KST"'
 [ "$(curl -s --noproxy '*' -r 0-99 -o /dev/null -w '%{http_code}' "$base$url")" = 206 ]
 [ "$(curl -s --noproxy '*' -X POST -o /dev/null -w '%{http_code}' "$base/")" = 405 ]
 docker exec "$name" /web -healthcheck

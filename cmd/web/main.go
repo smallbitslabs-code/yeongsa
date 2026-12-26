@@ -14,9 +14,11 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the image has no time zone files of its own
 
 	"yeongsa/internal/library"
 	"yeongsa/internal/server"
+	"yeongsa/internal/version"
 	"yeongsa/web"
 )
 
@@ -39,7 +41,19 @@ func main() {
 	}
 }
 
+// timeZone reads TZ, a name such as "Europe/London". The default is UTC.
+func timeZone() *time.Location {
+	name := os.Getenv("TZ")
+	zone, err := time.LoadLocation(name) // "" is UTC
+	if err != nil {
+		log.Printf("unknown time zone %q, using UTC", name)
+		return time.UTC
+	}
+	return zone
+}
+
 func run(listen, media string) error {
+	time.Local = timeZone() // also used for log timestamps
 	root, err := os.OpenRoot(media)
 	if err != nil {
 		return fmt.Errorf("open media folder: %w", err)
@@ -50,12 +64,14 @@ func run(listen, media string) error {
 	for _, s := range lib.Skipped {
 		log.Printf("skipped %s", s)
 	}
+	log.Printf("yeongsa %s", version.String())
 	log.Printf("library: %d movies, %d shows", len(lib.Catalog.Movies), len(lib.Catalog.Shows))
 	if len(lib.Catalog.Movies)+len(lib.Catalog.Shows) == 0 {
 		log.Printf("nothing found: expected %s/movies and %s/tv, readable by user %d", media, media, os.Getuid())
 	}
 
-	handler, err := server.New(lib, root.FS(), web.Static())
+	about := server.NewAbout(version.String(), time.Now(), time.Local)
+	handler, err := server.New(lib, root.FS(), web.Static(), about)
 	if err != nil {
 		return err
 	}

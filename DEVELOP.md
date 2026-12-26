@@ -112,5 +112,7 @@ if the `caddy_data` volume is lost, within Let's Encrypt's rate limits.
 
 ## Releasing
 
-Every merge to `main` publishes `latest` and `sha-…` images. Push a tag such as
+Every merge to `main` publishes `latest` and `sha-…` images, which show the
+version with the commit, for example `0.1.0+abc1234`. To release, set the number
+in `internal/version/VERSION`, merge it, then push the matching tag such as
 `v1.0.0` to also publish `1.0.0`.

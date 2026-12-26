@@ -35,13 +35,24 @@ var staticTypes = map[string]string{
 
 type handler func(w http.ResponseWriter, r *http.Request)
 
+// About tells the viewer which version runs and when the library was scanned.
+type About struct {
+	Version string `json:"version"`
+	Updated string `json:"updated"`
+}
+
+// NewAbout formats the scan time in the server's chosen time zone.
+func NewAbout(version string, scanned time.Time, zone *time.Location) About {
+	return About{Version: version, Updated: scanned.In(zone).Format("2 Jan 2006, 15:04 MST")}
+}
+
 type server struct {
 	routes map[string]handler
 }
 
 // New builds the handler. media must not allow escaping its root, which is
 // what os.Root provides.
-func New(lib *library.Library, media, static fs.FS) (http.Handler, error) {
+func New(lib *library.Library, media, static fs.FS, about About) (http.Handler, error) {
 	s := &server{routes: map[string]handler{}}
 
 	err := fs.WalkDir(static, ".", func(name string, d fs.DirEntry, err error) error {
@@ -67,7 +78,10 @@ func New(lib *library.Library, media, static fs.FS) (http.Handler, error) {
 		return nil, err
 	}
 
-	catalog, err := json.Marshal(lib.Catalog)
+	catalog, err := json.Marshal(struct {
+		library.Catalog
+		About About `json:"about"`
+	}{lib.Catalog, about})
 	if err != nil {
 		return nil, err
 	}

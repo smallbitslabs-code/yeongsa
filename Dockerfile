@@ -8,8 +8,11 @@ COPY internal internal
 COPY web/embed.go web/
 COPY web/static web/static
 ARG TARGETOS TARGETARCH
+# Short commit hash, added to the version number of builds between releases.
+ARG REVISION=""
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/web ./cmd/prep
+    go build -trimpath -ldflags="-s -w -X yeongsa/internal/version.revision=$REVISION" \
+    -o /out/ ./cmd/web ./cmd/prep
 
 # prep needs ffmpeg and the internet (for TMDB). It runs once and exits.
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS prep

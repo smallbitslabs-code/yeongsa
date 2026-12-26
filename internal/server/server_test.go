@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"yeongsa/internal/library"
 )
@@ -48,7 +49,8 @@ func newTestServer(t *testing.T) (http.Handler, *library.Library, string) {
 		"index.html": {Data: []byte("<!doctype html>home")},
 		"js/app.js":  {Data: []byte("export {}")},
 	}
-	h, err := New(lib, root.FS(), static)
+	about := NewAbout("9.9.9", time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC), time.UTC)
+	h, err := New(lib, root.FS(), static, about)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,5 +198,29 @@ func TestRevalidation(t *testing.T) {
 	}
 	if res := do(h, "GET", "/catalog.json", "If-None-Match", etag); res.StatusCode != 304 {
 		t.Errorf("status %d", res.StatusCode)
+	}
+}
+
+func TestCatalogSaysVersionAndWhenItWasScanned(t *testing.T) {
+	h, _, _ := newTestServer(t)
+	var got struct {
+		About About `json:"about"`
+	}
+	if err := json.Unmarshal([]byte(body(t, do(h, "GET", "/catalog.json"))), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.About != (About{Version: "9.9.9", Updated: "2 Jan 2026, 03:04 UTC"}) {
+		t.Errorf("about = %+v", got.About)
+	}
+}
+
+func TestScanTimeIsShownInTheChosenZone(t *testing.T) {
+	seoul, err := time.LoadLocation("Asia/Seoul")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := NewAbout("1", time.Date(2026, 12, 26, 20, 30, 0, 0, time.UTC), seoul).Updated
+	if got != "27 Dec 2026, 05:30 KST" {
+		t.Errorf("updated = %q", got)
 	}
 }

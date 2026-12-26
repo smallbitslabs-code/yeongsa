@@ -38,7 +38,8 @@ test.before(async () => {
   }
   execFileSync(join(work, 'prep'), ['-media', media], { env: { PATH: process.env.PATH } });
 
-  server = spawn(join(work, 'web'), ['-media', media, '-listen', '127.0.0.1:0']);
+  server = spawn(join(work, 'web'), ['-media', media, '-listen', '127.0.0.1:0'],
+    { env: { PATH: process.env.PATH, TZ: 'Asia/Seoul' } });
   base = await new Promise((resolve, reject) => {
     let log = '';
     server.stderr.on('data', (chunk) => {
@@ -142,4 +143,47 @@ test('play an episode with two languages, then offer the next one', async () => 
   assert.equal(await page.getAttribute('.continue-toggle', 'aria-expanded'), 'false');
   assert.deepEqual(problems, []);
   await context.close();
+});
+
+test('footer names the app, its version and when the library was scanned', async () => {
+  const { page, problems, context } = await open();
+  await page.waitForSelector('.grid .card');
+  assert.match(await page.locator('#about').textContent(),
+    /^Yeongsa \(영사\) is Korean for film projection · version \d+\.\d+\.\d+\S* · library updated \d{1,2} \w{3} \d{4}, \d\d:\d\d KST$/);
+  assert.equal(await page.locator('footer details').count(), 0);
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('a large library wraps into rows and every tile is the same poster shape', async () => {
+  for (const width of [1280, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 800 } });
+    const page = await context.newPage();
+    await page.route('**/catalog.json', async (route) => {
+      const catalog = await (await route.fetch()).json();
+      const [film] = catalog.movies;
+      catalog.movies = Array.from({ length: 30 }, (_, i) => ({ ...film, id: `m${i}`, title: `Film ${i}` }));
+      await route.fulfill({ json: catalog });
+    });
+    await page.addInitScript(() => localStorage.setItem('yeongsa.progress.v1', JSON.stringify(
+      Object.fromEntries(Array.from({ length: 12 }, (_, i) =>
+        [`m${i}`, { at: Date.now() - i, last: `m${i}`, items: { [`m${i}`]: { t: 20, done: false } } }])))));
+    await page.goto(base);
+    await page.waitForSelector('.continue .card');
+
+    const boxes = (selector) => page.locator(selector).evaluateAll((nodes) => nodes.map((n) => {
+      const r = n.getBoundingClientRect();
+      return { top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+    }));
+    const grid = await boxes('.grid .art');
+    const row = await boxes('.continue .art');
+    assert.ok(new Set(grid.map((b) => b.top)).size > 3, `library rows at ${width}px`);
+    assert.equal(new Set(row.map((b) => b.top)).size, 1, 'continue watching stays on one line');
+    const sizes = new Set([...grid, ...row].map((b) => `${b.width}x${b.height}`));
+    assert.equal(sizes.size, 1, `tile sizes at ${width}px: ${[...sizes]}`);
+    assert.ok(Math.abs(grid[0].height / grid[0].width - 1.5) < 0.02, 'portrait 2:3');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `page scrolls sideways by ${overflow}px`);
+    await context.close();
+  }
 });
