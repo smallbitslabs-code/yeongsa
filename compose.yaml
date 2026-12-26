@@ -1,0 +1,60 @@
+name: yeongsa
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # Runs once before web: repackages videos, extracts subtitles, gets posters.
+  prep:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:-yeongsa}-prep:${TAG:-latest}
+    build: { context: ., target: prep }
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TMDB_TOKEN: ${TMDB_TOKEN:-}
+    volumes:
+      - ${MEDIA_DIR:?set MEDIA_DIR in .env}:/media
+    tmpfs: [/tmp]
+    restart: "no"
+
+  web:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:-yeongsa}-web:${TAG:-latest}
+    build: { context: ., target: web }
+    depends_on:
+      prep: { condition: service_completed_successfully }
+    user: "65534:65534"
+    volumes:
+      - ${MEDIA_DIR:?set MEDIA_DIR in .env}:/media:ro
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    restart: unless-stopped
+    networks: [internal] # no route to the internet
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates
+      - caddy_config:/config
+    restart: unless-stopped
+    networks: [internal, public]
+
+networks:
+  internal:
+    internal: true
+  public: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}
