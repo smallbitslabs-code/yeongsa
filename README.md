@@ -1,13 +1,22 @@
 # Yeongsa
 
-A small mediaserver for sharing your own films and TV shows with someone
-who is not tech-savvy and is not able to install additional apps on their device. 
+<p align="center">
+  <img src="https://img.shields.io/badge/License-GPL%203.0-blue">
+  <img src="https://img.shields.io/badge/Go-2cd2e8">
+</p>
+
+A small secure mediaserver for sharing your own films and TV shows with someone
+who is remote, not tech-savvy, and is not able to install additional apps on their device. 
 
 - Simple UI
 - No transcoding, no database, no accounts
 - Movies and TV shows, with seasons, subtitles and several audio languages
 - Watch progress and theme are kept in the viewer's own browser for 30 days
-- The web server is one static Go program in an otherwise empty image
+- The web server is one static Go program in an otherwise empty docker image
+
+
+![](./yeongsa.png)
+> *The screenshot media titles are for illustration only.*
 
 > **There is no login.** Anyone who can reach the address can watch and download
 > everything. Limit who can reach it with a firewall, and only share files you
