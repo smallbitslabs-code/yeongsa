@@ -8,6 +8,9 @@
 			# Certificates are proven over port 80 only, which must be open to
 			# every country. Port 443 can stay country-filtered.
 			disable_tlsalpn_challenge
+			# Empty unless compose.duckdns.yaml is used: it proves the domain
+			# through DuckDNS instead, and port 80 is not needed.
+			{$ACME_CHALLENGE}
 		}
 	}
 	header {

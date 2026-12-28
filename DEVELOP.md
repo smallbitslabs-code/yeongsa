@@ -70,6 +70,7 @@ internal/prep        ffmpeg work and artwork
 internal/tmdb        TMDB client
 web/static           the frontend (vanilla JS and CSS)
 web/test, e2e        frontend and browser tests
+caddy-duckdns        Caddy plus the DuckDNS plugin, its own Go module
 ```
 
 ## Rules to keep
@@ -102,6 +103,12 @@ Compare the file's hash with `npm view hls.js@<version> dist.integrity`, copy
 `dist/hls.min.js` and `LICENSE` into `web/static/vendor/`, update the version
 and SHA-256 in that folder's README, and run all tests.
 
+## Updating Caddy
+
+Dependabot updates the official image in `compose.yaml`, and the image and Go
+module in `caddy-duckdns/`. Keep the Caddy version the same in both: after
+`go get github.com/caddyserver/caddy/v2@<version>`, run `go mod tidy` there.
+
 ## Install on a Linux server
 
 These steps are for Ubuntu 24.04 or newer. Other distributions differ only in
@@ -115,6 +122,8 @@ how Docker is installed. You do not need Go or Node on the server.
   add an AAAA record if IPv6 really reaches the server.
 - Ports 80 and 443 reachable from the internet. At home, forward both on your
   router to this machine.
+- If you cannot use port 80, get a free `duckdns.org` domain and follow
+  [With DuckDNS](README.md#with-duckdns). Then only the HTTPS port is needed.
 
 ### 2. Install Docker
 
@@ -200,6 +209,8 @@ PUID=1000
 PGID=1000
 ```
 
+- With DuckDNS, also set `COMPOSE_FILE` and `DUCKDNS_TOKEN`
+  ([how](README.md#with-duckdns)). Without it, leave them commented out.
 - `PUID` and `PGID` are the numbers printed by `id -u` and `id -g`.
 - `timedatectl list-timezones` lists valid values for `TZ`.
 - `.env` is ignored by git. Never commit it or paste the token anywhere else.
@@ -207,7 +218,8 @@ PGID=1000
 ### 7. Set up the firewall
 
 Allow port 80 from everywhere (certificates need it) and port 443 from the
-countries you want. Keep everything else closed, and SSH limited to keys.
+countries you want. With DuckDNS, leave port 80 closed and open only the HTTPS
+port. Keep everything else closed, and SSH limited to keys.
 
 > **Docker bypasses `ufw` and `firewalld`.** Ports published by a container are
 > open even if those tools say they are blocked. Filter countries on your router
@@ -260,7 +272,7 @@ an earlier build, set `TAG=sha-<commit>`.
 | `TMDB_TOKEN is not set` in the `prep` log | The line is in `.env`, in the `yeongsa` folder, then recreate |
 | `TMDB refused the token` | You copied the API Key instead of the Read Access Token, or only part of it |
 | `no match on TMDB` | Add the ID to the folder name, see the [README](README.md#posters-and-titles) |
-| No certificate in the `caddy` log | DNS points here and port 80 is open to every country |
+| No certificate in the `caddy` log | DNS points here and port 80 is open to every country. With DuckDNS, check the domain and token instead |
 | Empty library | Step 4 permissions, and that `MEDIA_DIR` holds `movies/` and `tv/` |
 
 Nothing needs a backup except your media and `.env`. Certificates are re-issued
