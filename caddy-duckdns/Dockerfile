@@ -11,4 +11,6 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w" -o /out/caddy .
 
 FROM caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# The official image can lag behind Alpine's security fixes.
+RUN apk upgrade --no-cache
 COPY --from=build /out/caddy /usr/bin/caddy
