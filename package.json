@@ -1,0 +1,12 @@
+{
+  "name": "yeongsa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test web/test/*.test.js",
+    "test:e2e": "node --test e2e/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,170 @@
+# yeongsa
+
+A small, read-only web app for sharing your own films and TV shows with someone
+who should not have to install or learn anything. They open a web address, see
+posters and press play.
+
+- No transcoding, no database, no accounts
+- Movies and TV shows, with seasons, subtitles and several audio languages
+- Watch progress and theme are kept in the viewer's own browser for 30 days
+- The web server is one static Go program in an otherwise empty image
+
+> **There is no login.** Anyone who can reach the address can watch and download
+> everything. Limit who can reach it with a firewall, and only share files you
+> have the right to share.
+
+## Folders
+
+Each movie and each show has its own folder. Folder names give the title and
+year.
+
+```
+media/
+  movies/
+    Summer Trip (2024)/
+      Summer Trip (2024).mp4
+      Summer Trip (2024).en.srt     optional subtitles
+      poster.jpg                    optional
+  tv/
+    Garden Diaries (2023)/
+      poster.jpg                    optional
+      Season 1/
+        Garden Diaries S01E01 - Sowing.mp4
+        Garden Diaries S01E02.mp4
+```
+
+- Episodes are matched by `S01E02` or `1x02` in the file name.
+- Season folders are `Season 1`, `Season 01` or `Specials`.
+- Subtitles are `<video name>.srt` or `<video name>.<language>.srt`, saved as
+  UTF-8.
+- `poster.jpg`/`.png` and `backdrop.jpg`/`.png` that you add are always used.
+
+## What plays
+
+Nothing is re-encoded, so the video has to be something browsers understand.
+
+| Your file | Result |
+|---|---|
+| MP4 with H.264 video and AAC or MP3 audio | Plays |
+| MKV or MOV with the same | Repackaged into MP4 |
+| Two or more audio languages | Repackaged into HLS, with a language menu |
+| Text subtitles inside the file | Extracted |
+| HEVC (H.265) video | Plays on some devices only |
+| AC-3 or DTS audio only, 10-bit H.264, older codecs | Not shown. The `prep` log says why |
+| Picture-based subtitles (DVD, Blu-ray) | Left out |
+
+Repackaged copies are written to a `.prep` folder next to the video, so allow
+about as much free space again for those files. Originals are never changed.
+
+For a viewer far away, aim for 8 Mbit/s or less.
+
+## Run with Docker Compose
+
+You need Docker, a domain name pointing at your server, and ports 80 and 443.
+For every step on a fresh Linux machine, see
+[Install on a Linux server](DEVELOP.md#install-on-a-linux-server).
+
+```sh
+git clone https://github.com/smallbitslabs-code/yeongsa.git
+cd yeongsa
+cp .env.example .env    # then edit it
+docker compose up -d --build
+docker compose logs prep
+```
+
+This starts three containers:
+
+| Container | Job | Media folder | Network |
+|---|---|---|---|
+| `prep` | Runs once: repackages videos, fetches posters | read and write | internet |
+| `web` | Serves the app | read only | none outside |
+| `caddy` | TLS with a free Let's Encrypt certificate | none | ports 80, 443 |
+
+**After adding or changing files**, run this so that `prep` and `web` scan again:
+
+```sh
+docker compose up -d --force-recreate
+```
+
+To use published images instead of building, set
+`IMAGE_PREFIX=<dockerhub user>/yeongsa` in `.env`, then run
+`docker compose pull && docker compose up -d`.
+
+### Firewall and certificates
+
+Docker's published ports bypass `ufw` and `firewalld`, so filter on your router
+or cloud firewall. If you only allow some countries, apply that to port 443. **Port 80 must be open
+to every country**, because Let's Encrypt checks your domain from several places.
+Caddy only answers certificate checks and redirects on that port.
+
+## Run with `docker run`
+
+This starts only the web app, without TLS. Put your own TLS proxy in front of it
+before exposing it to the internet.
+
+```sh
+docker build --target web -t yeongsa-web .
+docker build --target prep -t yeongsa-prep .
+
+# Optional but recommended. Run again after adding files.
+docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
+  --cap-drop=ALL --security-opt=no-new-privileges:true \
+  -e TMDB_TOKEN -v /path/to/media:/media yeongsa-prep
+
+docker run -d --name yeongsa --restart unless-stopped \
+  --read-only -v /path/to/media:/media:ro \
+  --user 65534:65534 --cap-drop=ALL --security-opt=no-new-privileges:true \
+  --pids-limit=64 --memory=128m --cpus=0.5 \
+  -e TZ=Europe/London -p 8080:8080 yeongsa-web
+```
+
+Without `prep`, only MP4 and WebM files are shown, and without their length.
+
+## Time zone
+
+The bottom of the page shows the version and when the library was last scanned
+(the last restart). Set `TZ` to a zone name such as `Europe/London` or
+`Australia/Sydney`, in `.env` for Compose or with `-e TZ=...` for `docker run`.
+The default is UTC.
+
+## Posters and titles
+
+With a `TMDB_TOKEN` in `.env` (the free "API Read Access Token" from
+[themoviedb.org](https://www.themoviedb.org/settings/api), not the shorter "API
+Key"), `prep` downloads
+posters, backgrounds, years and episode titles for folders it can match. If a
+match is wrong, add the ID to the folder name:
+
+```
+Summer Trip (2024) [tt1234567]     IMDb ID
+Summer Trip (2024) [tmdb-12345]    TMDB ID
+```
+
+Then delete that folder's `info.json`, `poster.jpg` and `backdrop.jpg` and run
+again. With no match, the folder name is the title, and a card with the title is
+shown when there is no poster. You can also write `info.json` yourself; `prep`
+will not touch it:
+
+```json
+{ "title": "Summer Trip", "year": 2024, "episodes": { "S01E01": { "title": "Sowing" } } }
+```
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Troubleshooting
+
+| Problem | Check |
+|---|---|
+| The library is empty | `web` runs as user 65534 and needs to read your files: `chmod -R o+rX /path/to/media` |
+| A video is missing | `docker compose logs prep web` says why |
+| `prep` cannot write | `PUID` and `PGID` in `.env` must own the media folder |
+| Symlinked files are missing | Links that leave the media folder are refused on purpose |
+| No certificate | Is port 80 open worldwide and does the domain point here? |
+
+## Development and security
+
+See [DEVELOP.md](DEVELOP.md) and [SECURITY.md](SECURITY.md).
+
+## License
+
+[GPL-3.0](LICENSE). The bundled [hls.js](web/static/vendor/) is Apache-2.0.

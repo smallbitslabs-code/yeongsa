@@ -1,0 +1,19 @@
+{
+	admin off
+}
+
+{$DOMAIN} {
+	tls {
+		issuer acme {
+			# Certificates are proven over port 80 only, which must be open to
+			# every country. Port 443 can stay country-filtered.
+			disable_tlsalpn_challenge
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+		-Via
+	}
+	reverse_proxy web:8080
+}
