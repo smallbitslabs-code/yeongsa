@@ -149,7 +149,7 @@ test('footer names the app, its version and when the library was scanned', async
   const { page, problems, context } = await open();
   await page.waitForSelector('.grid .card');
   assert.match(await page.locator('#about').textContent(),
-    /^Yeongsa \(영사\) is Korean for film projection · version \d+\.\d+\.\d+\S* · library updated \d{1,2} \w{3} \d{4}, \d\d:\d\d KST$/);
+    /^Yeongsa mediaserver · version \d+\.\d+\.\d+\S* · library updated \d{1,2} \w{3} \d{4}, \d\d:\d\d KST$/);
   assert.equal(await page.locator('footer details').count(), 0);
   assert.deepEqual(problems, []);
   await context.close();

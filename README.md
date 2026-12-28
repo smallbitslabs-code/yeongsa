@@ -50,13 +50,37 @@ Nothing is re-encoded, so the video has to be something browsers understand.
 | Two or more audio languages | Repackaged into HLS, with a language menu |
 | Text subtitles inside the file | Extracted |
 | HEVC (H.265) video | Plays on some devices only |
-| AC-3 or DTS audio only, 10-bit H.264, older codecs | Not shown. The `prep` log says why |
+| AC-3 or DTS audio only | Not shown, until you [convert the audio](#convert-audio-that-browsers-cannot-play) |
+| 10-bit H.264, older video codecs | Not shown. The `prep` log says why |
 | Picture-based subtitles (DVD, Blu-ray) | Left out |
 
 Repackaged copies are written to a `.prep` folder next to the video, so allow
 about as much free space again for those files. Originals are never changed.
 
 For a viewer far away, aim for 8 Mbit/s or less.
+
+### Convert audio that browsers cannot play
+
+AC-3, E-AC-3, DTS, TrueHD and similar audio can be converted to AAC with
+`scripts/convert-audio.sh`. You run it yourself, before `prep`. It needs ffmpeg
+(`sudo apt install ffmpeg`).
+
+```sh
+scripts/convert-audio.sh /srv/media           # only lists what it would convert
+scripts/convert-audio.sh --apply /srv/media   # converts
+docker compose up -d --force-recreate         # lets prep and web scan again
+```
+
+You can also name one folder or file.
+
+- Video and subtitles are copied as they are, so only the audio takes time.
+- A track is left alone if a playable track in the same language already exists.
+  A commentary track does not count.
+- Surround sound is mixed down to stereo. Add `--surround` to keep up to 5.1.
+- Each original is kept next to the new file as `<name>.orig`, which yeongsa
+  ignores. This doubles the space used. Once you have checked the result, delete
+  the originals, or use `--delete-originals` to not keep them at all.
+- Videos that stay hidden for another reason, such as 10-bit H.264, are skipped.
 
 ## Run with Docker Compose
 

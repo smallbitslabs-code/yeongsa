@@ -242,7 +242,7 @@ try {
   catalog = await response.json();
   const { version, updated } = catalog.about;
   document.getElementById('about').textContent =
-    `Yeongsa (영사) is Korean for film projection · version ${version} · library updated ${updated}`;
+    `Yeongsa mediaserver · version ${version} · library updated ${updated}`;
   playable = index();
   window.addEventListener('hashchange', render);
   render();
