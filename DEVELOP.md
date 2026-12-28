@@ -268,7 +268,117 @@ if the `caddy_data` volume is lost, within Let's Encrypt's rate limits.
 
 ## Releasing
 
-Every merge to `main` publishes `latest` and `sha-…` images, which show the
-version with the commit, for example `0.1.0+abc1234`. To release, set the number
-in `internal/version/VERSION`, merge it, then push the matching tag such as
-`v1.0.0` to also publish `1.0.0`.
+A release is a version number that stays put. You make one when `main` works
+well and you want to be able to come back to exactly this build.
+
+Three words you will meet:
+
+- **Tag**: a name pinned to one commit, such as `v0.2.0`.
+- **Release**: GitHub's page for a tag, with notes about what changed.
+- **Image**: the packaged program that your server downloads from Docker Hub.
+
+Merging to `main` is not a release. It publishes images named `latest` and
+`sha-<commit>`, which show a version such as `0.1.0+abc1234`. GitHub may also
+show a deployment called "release" afterwards. That is the name of the workflow
+that publishes the images, and of the environment it runs in.
+
+Publishing needs the repository variable `DOCKERHUB_USERNAME` and the secret
+`DOCKERHUB_TOKEN`. Without the variable the publish step is skipped.
+
+Everything up to step 5 happens in the browser, on the repository's GitHub page.
+
+### 1. Pick the number
+
+Versions have three parts, such as `1.4.2`. Raise one and set those after it to
+zero.
+
+| What changed | Raise | Example |
+|---|---|---|
+| Only fixes | the last | `0.1.0` to `0.1.1` |
+| Something new | the middle | `0.1.1` to `0.2.0` |
+| People must change their setup to update | the first | `0.2.0` to `1.0.0` |
+
+While the first part is `0`, the project counts as young, and the middle number
+may also cover changes to the setup.
+
+### 2. Write the number into the code
+
+The app shows the number in `internal/version/VERSION`, not the tag, so the two
+must match. If the file already holds the number you want and no release has
+used it, go to step 3.
+
+1. Open `internal/version/VERSION` on GitHub and click the pencil.
+2. Replace the number. No `v` here.
+3. Click **Commit changes**, choose to create a new branch, and open the pull
+   request.
+4. Wait for the checks to pass, then merge.
+
+### 3. Wait for `main` to be green
+
+Open **Actions** and check that the newest `release` run for `main` has a green
+tick. It takes about five minutes. If it failed, fix that first.
+
+### 4. Publish the release
+
+1. On the repository's front page, click **Releases** in the right-hand column
+   (or **Create a new release** if there are none yet).
+2. Click **Draft a new release**.
+3. Open **Choose a tag**, type the number with a `v` in front, such as `v0.2.0`,
+   and choose **Create new tag**.
+4. Set **Target** to `main`.
+5. Use the tag as the title. Click **Generate release notes**, then read them and
+   add anything a user has to do when updating.
+6. Click **Publish release**.
+
+Publishing creates the tag, and the tag starts the workflow again.
+
+### 5. Check the result
+
+1. Under **Actions**, wait for the `release` run labelled with your tag. Both
+   `publish` jobs must be green.
+2. On Docker Hub, `yeongsa-web` and `yeongsa-prep` should each list the new
+   number, without the `v`. A release also moves `latest` to this build.
+
+### 6. Update the server
+
+`latest` moves with every merge, so name the version in `.env`:
+
+```sh
+IMAGE_PREFIX=<dockerhub user>/yeongsa
+TAG=0.2.0
+```
+
+Then, in the `yeongsa` folder on the server:
+
+```sh
+git pull
+sudo docker compose pull
+sudo docker compose up -d --force-recreate
+```
+
+The bottom of the web page now shows the new number, with nothing after it. To go
+back, put the previous number in `TAG` and run the last two commands again.
+
+### If something goes wrong
+
+| What happened | What to do |
+|---|---|
+| A job failed for a passing reason, such as a network error | Open the run and click **Re-run failed jobs** |
+| The code has a bug | Fix it in a pull request, then release the next number |
+| The tag does not match `VERSION` | Set `VERSION` to the next number and release that |
+| The `publish` jobs were skipped | `DOCKERHUB_USERNAME` is not set |
+| The run for your tag was cancelled | Wait for the other `release` runs to finish, then re-run it |
+
+Never move or reuse a published number. Someone may already be running it.
+
+### From the command line
+
+Instead of step 4, you can push the tag yourself. This publishes the images but
+creates no release page.
+
+```sh
+git switch main
+git pull
+git tag -a v0.2.0 -m v0.2.0
+git push origin v0.2.0
+```
