@@ -334,10 +334,10 @@ Publishing creates the tag, and the tag starts the workflow again.
 
 ### 5. Check the result
 
-1. Under **Actions**, wait for the `release` run labelled with your tag. Both
-   `publish` jobs must be green.
-2. On Docker Hub, `yeongsa-web` and `yeongsa-prep` should each list the new
-   number, without the `v`. A release also moves `latest` to this build.
+1. Under **Actions**, wait for the `release` run labelled with your tag. Every
+   `publish` job must be green.
+2. On Docker Hub, each `yeongsa-` image, such as `yeongsa-web`, should list the
+   new number, without the `v`. A release also moves `latest` to this build.
 
 ### 6. Update the server
 
