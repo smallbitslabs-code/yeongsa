@@ -1,0 +1,17 @@
+# Optional: get the certificate through DuckDNS (a DNS-01 challenge), so nothing
+# has to reach port 80. Turn it on in .env, see "DuckDNS" in README.md:
+#   COMPOSE_FILE=compose.yaml:compose.duckdns.yaml
+#   DUCKDNS_TOKEN=...
+services:
+  caddy:
+    image: ${IMAGE_PREFIX:-yeongsa}-caddy-duckdns:${TAG:-latest}
+    build: ./caddy-duckdns
+    environment:
+      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:?set DUCKDNS_TOKEN in .env}
+      # Added to the certificate settings in the Caddyfile.
+      ACME_CHALLENGE: |-
+        dns duckdns {env.DUCKDNS_TOKEN}
+        resolvers 1.1.1.1 8.8.8.8
+        propagation_timeout 5m
+    ports: !override # port 80 is not used
+      - "${HTTPS_PORT:-443}:443"

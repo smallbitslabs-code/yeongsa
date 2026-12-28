@@ -61,6 +61,7 @@ For a viewer far away, aim for 8 Mbit/s or less.
 ## Run with Docker Compose
 
 You need Docker, a domain name pointing at your server, and ports 80 and 443.
+If you cannot use port 80, you can [use DuckDNS](#with-duckdns) instead.
 For every step on a fresh Linux machine, see
 [Install on a Linux server](DEVELOP.md#install-on-a-linux-server).
 
@@ -90,17 +91,77 @@ To use published images instead of building, set
 `IMAGE_PREFIX=<dockerhub user>/yeongsa` in `.env`, then run
 `docker compose pull && docker compose up -d`.
 
-### Firewall and certificates
+### Certificates: with or without DuckDNS
+
+Caddy gets a free certificate from Let's Encrypt, which first checks that the
+domain is yours. Pick one of two ways:
+
+| | Without DuckDNS (default) | With DuckDNS |
+|---|---|---|
+| Use it when | port 80 can reach this server | port 80 is taken or blocked |
+| Domain | any | a free `<name>.duckdns.org` |
+| Ports to open | 80 and 443 | 443 only |
+| Secret needed | none | your DuckDNS token |
 
 Docker's published ports bypass `ufw` and `firewalld`, so filter on your router
-or cloud firewall. If you only allow some countries, apply that to port 443. **Port 80 must be open
-to every country**, because Let's Encrypt checks your domain from several places.
-Caddy only answers certificate checks and redirects on that port.
+or cloud firewall.
+
+#### Without DuckDNS
+
+Set `DOMAIN` in `.env` and leave `COMPOSE_FILE` and `DUCKDNS_TOKEN` commented
+out. If you only allow some countries, apply that to port 443. **Port 80 must be
+open to every country**, because Let's Encrypt checks your domain from several
+places. Caddy only answers certificate checks and redirects on that port.
+
+#### With DuckDNS
+
+Caddy puts a temporary record on your DuckDNS domain to prove it is yours, so
+Let's Encrypt never connects to your server and port 80 is not used at all.
+
+1. Sign in at [duckdns.org](https://www.duckdns.org/), create a domain, and set
+   its IP to your public IP address. If that address changes now and then, set
+   up one of DuckDNS's [updaters](https://www.duckdns.org/install.jsp): yeongsa
+   does not update it for you.
+2. Set these in `.env`. The token is at the top of the DuckDNS page.
+
+   ```ini
+   DOMAIN=yourname.duckdns.org
+   COMPOSE_FILE=compose.yaml:compose.duckdns.yaml
+   DUCKDNS_TOKEN=your-token
+   ```
+
+3. Start it, and watch for `certificate obtained successfully`. It can take a
+   few minutes.
+
+   ```sh
+   docker compose up -d --build
+   docker compose logs -f caddy
+   ```
+
+The first build takes a few minutes, because it compiles Caddy with the
+[DuckDNS plugin](https://github.com/caddy-dns/duckdns). The versions are pinned
+in [caddy-duckdns/go.mod](caddy-duckdns/go.mod). With published images
+(`IMAGE_PREFIX`), `docker compose pull` downloads it ready made, as
+`yeongsa-caddy-duckdns`. It needs Docker Compose 2.24.4
+or newer (`docker compose version`). On Windows, separate the two file names
+with `;` instead of `:`.
+
+**Keep the token secret.** It can change your DuckDNS domains. If a request to
+DuckDNS fails, Caddy's log can contain it, so remove it before you share a log.
+
+To go back, comment both lines out again and run
+`docker compose up -d --build --force-recreate`.
+
+#### Another HTTPS port
+
+If port 443 is taken too, set for example `HTTPS_PORT=8443` in `.env`, forward
+that port on your router, and open `https://yourname.duckdns.org:8443`. This is
+meant for DuckDNS: without it, port 80 is still needed, and it redirects to 443.
 
 ## Run with `docker run`
 
 This starts only the web app, without TLS. Put your own TLS proxy in front of it
-before exposing it to the internet.
+before exposing it to the internet. The DuckDNS option is for Compose only.
 
 ```sh
 docker build --target web -t yeongsa-web .
@@ -159,7 +220,9 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 | A video is missing | `docker compose logs prep web` says why |
 | `prep` cannot write | `PUID` and `PGID` in `.env` must own the media folder |
 | Symlinked files are missing | Links that leave the media folder are refused on purpose |
-| No certificate | Is port 80 open worldwide and does the domain point here? |
+| No certificate, without DuckDNS | Is port 80 open worldwide and does the domain point here? |
+| No certificate, with DuckDNS | `docker compose logs caddy`. Are `DOMAIN` and `DUCKDNS_TOKEN` right? |
+| `port is already allocated` | Something else uses port 80 or 443: see [With DuckDNS](#with-duckdns) |
 
 ## Development and security
 

@@ -28,6 +28,11 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Check the optional Caddy build
+        working-directory: caddy-duckdns
+        run: |
+          go vet ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   browser:
     runs-on: ubuntu-24.04
@@ -59,10 +64,18 @@ jobs:
       - run: docker build --target web -t yeongsa-web .
       - run: docker build --target prep -t yeongsa-prep .
       - run: scripts/smoke-test.sh yeongsa-web yeongsa-prep
-      - run: docker compose config --quiet
+      - name: Check both certificate setups
+        run: |
+          check="caddy caddy validate --config /etc/caddy/Caddyfile"
+          docker compose config --quiet
+          docker compose run --rm --no-deps $check
+          export COMPOSE_FILE=compose.yaml:compose.duckdns.yaml
+          docker compose build caddy
+          docker compose run --rm --no-deps $check
         env:
           MEDIA_DIR: /tmp
-          DOMAIN: example.com
+          DOMAIN: example.duckdns.org
+          DUCKDNS_TOKEN: 00000000-0000-0000-0000-000000000000 # dummy
       - name: Scan the web image
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
@@ -75,3 +88,10 @@ jobs:
           image: yeongsa-prep
           severity-cutoff: critical
           only-fixed: true
+      - name: Scan the DuckDNS Caddy image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: yeongsa-caddy-duckdns
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table # name the finding in the log
