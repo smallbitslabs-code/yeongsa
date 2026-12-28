@@ -19,3 +19,7 @@
 node_modules
 test-results/
 coverage.out
+
+
+# Other
+initial-requirements.md
