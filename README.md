@@ -140,7 +140,9 @@ Let's Encrypt never connects to your server and port 80 is not used at all.
 
 The first build takes a few minutes, because it compiles Caddy with the
 [DuckDNS plugin](https://github.com/caddy-dns/duckdns). The versions are pinned
-in [caddy-duckdns/go.mod](caddy-duckdns/go.mod). It needs Docker Compose 2.24.4
+in [caddy-duckdns/go.mod](caddy-duckdns/go.mod). With published images
+(`IMAGE_PREFIX`), `docker compose pull` downloads it ready made, as
+`yeongsa-caddy-duckdns`. It needs Docker Compose 2.24.4
 or newer (`docker compose version`). On Windows, separate the two file names
 with `;` instead of `:`.
 

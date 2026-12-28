@@ -4,9 +4,8 @@
 #   DUCKDNS_TOKEN=...
 services:
   caddy:
-    image: yeongsa-caddy-duckdns
+    image: ${IMAGE_PREFIX:-yeongsa}-caddy-duckdns:${TAG:-latest}
     build: ./caddy-duckdns
-    pull_policy: build # built here, never pulled
     environment:
       DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:?set DUCKDNS_TOKEN in .env}
       # Added to the certificate settings in the Caddyfile.

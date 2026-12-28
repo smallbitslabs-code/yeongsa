@@ -260,7 +260,7 @@ sudo docker run --rm --read-only -v /srv/media:/media:ro --user 65534:65534 \
 | Added or changed files, or `.env` | `sudo docker compose up -d --force-recreate` |
 | See what went wrong | `sudo docker compose logs prep web caddy` |
 | Stop | `sudo docker compose down` |
-| Update | `git pull`, then `sudo docker compose pull caddy` and `sudo docker compose up -d --build --force-recreate` |
+| Update | `git pull`, then `sudo docker compose pull --ignore-buildable caddy` and `sudo docker compose up -d --build --force-recreate` |
 
 The containers start again by themselves after a reboot.
 

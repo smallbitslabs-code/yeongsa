@@ -1,4 +1,4 @@
-# Publishes both images to Docker Hub after a merge to main or a version tag.
+# Publishes the images to Docker Hub after a merge to main or a version tag.
 # It does nothing until the repository variable DOCKERHUB_USERNAME is set. The
 # DOCKERHUB_TOKEN secret belongs to the "release" environment, which should
 # only allow main and v* tags.
@@ -27,7 +27,10 @@ jobs:
     environment: release
     strategy:
       matrix:
-        target: [web, prep]
+        include:
+          - { name: web, context: ., target: web }
+          - { name: prep, context: ., target: prep }
+          - { name: caddy-duckdns, context: caddy-duckdns } # optional, for DuckDNS
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +44,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ vars.DOCKERHUB_USERNAME }}/yeongsa-${{ matrix.target }}
+          images: ${{ vars.DOCKERHUB_USERNAME }}/yeongsa-${{ matrix.name }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
@@ -52,7 +55,7 @@ jobs:
         run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: ${{ matrix.context }}
           target: ${{ matrix.target }}
           build-args: REVISION=${{ steps.revision.outputs.short }}
           platforms: linux/amd64,linux/arm64
