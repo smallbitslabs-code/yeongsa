@@ -1,9 +1,9 @@
-# yeongsa
+# Yeongsa
 
-A small, read-only web app for sharing your own films and TV shows with someone
-who should not have to install or learn anything. They open a web address, see
-posters and press play.
+A small mediaserver for sharing your own films and TV shows with someone
+who is not tech-savvy and is not able to install additional apps on their device. 
 
+- Simple UI
 - No transcoding, no database, no accounts
 - Movies and TV shows, with seasons, subtitles and several audio languages
 - Watch progress and theme are kept in the viewer's own browser for 30 days
@@ -13,7 +13,7 @@ posters and press play.
 > everything. Limit who can reach it with a firewall, and only share files you
 > have the right to share.
 
-## Folders
+## Expected folders structure
 
 Each movie and each show has its own folder. Folder names give the title and
 year.
@@ -62,8 +62,7 @@ For a viewer far away, aim for 8 Mbit/s or less.
 ### Convert audio that browsers cannot play
 
 AC-3, E-AC-3, DTS, TrueHD and similar audio can be converted to AAC with
-`scripts/convert-audio.sh`. You run it yourself, before `prep`. It needs ffmpeg
-(`sudo apt install ffmpeg`).
+`scripts/convert-audio.sh`. You run it yourself manually, before `prep`. It needs ffmpeg installed.
 
 ```sh
 scripts/convert-audio.sh /srv/media           # only lists what it would convert
@@ -84,8 +83,8 @@ You can also name one folder or file.
 
 ## Run with Docker Compose
 
-You need Docker, a domain name pointing at your server, and ports 80 and 443.
-If you cannot use port 80, you can [use DuckDNS](#with-duckdns) instead.
+You need Docker, a domain name pointing at your server, and ports 80 and 443 for Caddy ACME to work.  
+If you cannot use port 80 AND you have a dynamic public IP, you can [use DuckDNS](#with-duckdns) instead with a custom port.  
 For every step on a fresh Linux machine, see
 [Install on a Linux server](DEVELOP.md#install-on-a-linux-server).
 
@@ -97,6 +96,14 @@ docker compose up -d --build
 docker compose logs prep
 ```
 
+**If using pre-built images**
+- Add `IMAGE_PREFIX=maksokami/yeongsa` to the .env file. This will pull the pre-built images from the [Docker Hub](https://hub.docker.com/u/maksokami).
+- Skip `--build`:
+```
+docker compose pull
+docker compose up -d
+```
+
 This starts three containers:
 
 | Container | Job | Media folder | Network |
@@ -105,15 +112,11 @@ This starts three containers:
 | `web` | Serves the app | read only | none outside |
 | `caddy` | TLS with a free Let's Encrypt certificate | none | ports 80, 443 |
 
-**After adding or changing files**, run this so that `prep` and `web` scan again:
+**After adding or changing media files**, run this so that `prep` and `web` scan again:
 
 ```sh
 docker compose up -d --force-recreate
 ```
-
-To use published images instead of building, set
-`IMAGE_PREFIX=<dockerhub user>/yeongsa` in `.env`, then run
-`docker compose pull && docker compose up -d`.
 
 ### Certificates: with or without DuckDNS
 
@@ -122,9 +125,9 @@ domain is yours. Pick one of two ways:
 
 | | Without DuckDNS (default) | With DuckDNS |
 |---|---|---|
-| Use it when | port 80 can reach this server | port 80 is taken or blocked |
+| Use it when | port 80 can reach this server | port 80 is taken or blocked  AND you can use DuckDNS |
 | Domain | any | a free `<name>.duckdns.org` |
-| Ports to open | 80 and 443 | 443 only |
+| Ports to open | 80 and 443 | 443 only (or any custom port you provide) |
 | Secret needed | none | your DuckDNS token |
 
 Docker's published ports bypass `ufw` and `firewalld`, so filter on your router
