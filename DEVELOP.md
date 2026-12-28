@@ -109,6 +109,9 @@ Dependabot updates the official image in `compose.yaml`, and the image and Go
 module in `caddy-duckdns/`. Keep the Caddy version the same in both: after
 `go get github.com/caddyserver/caddy/v2@<version>`, run `go mod tidy` there.
 
+If the `govulncheck` step fails for that module, update the library it names to
+the fixed version the same way (`go get <module>@<version>`).
+
 ## Install on a Linux server
 
 These steps are for Ubuntu 24.04 or newer. Other distributions differ only in
