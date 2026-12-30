@@ -262,3 +262,117 @@ func TestConvertAudioChannels(t *testing.T) {
 		}
 	}
 }
+
+// makeAVI writes what an old download usually holds: MPEG-4 video, which
+// browsers cannot play, and two audio tracks without language names.
+func makeAVI(t *testing.T, file string) {
+	t.Helper()
+	makeAudioVideo(t, file, "mpeg4", testAudio{codec: "libmp3lame"}, testAudio{codec: "ac3", channels: 6})
+}
+
+func TestConvertAVI(t *testing.T) {
+	needTools(t)
+	dir := t.TempDir()
+	avi := filepath.Join(dir, "Season 1", "Show.S01.E01.Rus.Eng.AVI")
+	mp4 := filepath.Join(dir, "Season 1", "Show.S01.E01.Rus.Eng.mp4")
+	makeAVI(t, avi)
+	before := readFile(t, avi)
+
+	out, err := convertAudio(t, "--apply", "--languages", "rus,eng", dir)
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	got, p := audioOf(t, mp4)
+	if want := []string{"aac:rus", "aac:eng"}; !slices.Equal(got, want) || p.mode != library.ModeHLS {
+		t.Errorf("audio %v, mode %q; want %v, %q", got, p.mode, want, library.ModeHLS)
+	}
+	if p.video.CodecName != "h264" || p.video.PixFmt != "yuv420p" {
+		t.Errorf("video %s %s", p.video.CodecName, p.video.PixFmt)
+	}
+	if readFile(t, avi+".orig") != before {
+		t.Error("the original was not kept")
+	}
+	entries, err := os.ReadDir(filepath.Dir(avi))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Errorf("leftover files: %v", entries)
+	}
+}
+
+func TestConvertAVIOptions(t *testing.T) {
+	needTools(t)
+
+	t.Run("without --apply", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "Film.avi")
+		makeAVI(t, file)
+		before := readFile(t, file)
+		out, err := convertAudio(t, file)
+		if err != nil || !strings.Contains(out, "1 to convert") || !strings.Contains(out, "--languages") {
+			t.Errorf("error %v, output %q", err, out)
+		}
+		entries, _ := os.ReadDir(filepath.Dir(file))
+		if len(entries) != 1 || readFile(t, file) != before {
+			t.Errorf("something was changed: %v", entries)
+		}
+	})
+
+	t.Run("an existing MP4 is never overwritten", func(t *testing.T) {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "Film.avi")
+		makeAVI(t, file)
+		before := readFile(t, file)
+		if err := os.WriteFile(filepath.Join(dir, "Film.mp4"), []byte("keep me"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, err := convertAudio(t, "--apply", file)
+		if err != nil || !strings.Contains(out, "already exists") {
+			t.Errorf("error %v, output %q", err, out)
+		}
+		if readFile(t, file) != before || readFile(t, filepath.Join(dir, "Film.mp4")) != "keep me" {
+			t.Error("a file was changed")
+		}
+	})
+
+	t.Run("--delete-originals", func(t *testing.T) {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "Film.avi")
+		makeAVI(t, file)
+		if err := os.Chmod(file, 0o640); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := convertAudio(t, "--apply", "--delete-originals", file); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		entries, _ := os.ReadDir(dir)
+		if len(entries) != 1 || entries[0].Name() != "Film.mp4" {
+			t.Fatalf("files: %v", entries)
+		}
+		if info, err := entries[0].Info(); err != nil || info.Mode().Perm() != 0o640 {
+			t.Errorf("permissions: %v %v", info, err)
+		}
+	})
+
+	t.Run("a broken file is left as it was", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "a.avi"), []byte("not a video"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := convertAudio(t, "--apply", dir); err == nil {
+			t.Errorf("want an error, got %s", out)
+		}
+		entries, _ := os.ReadDir(dir)
+		if len(entries) != 1 {
+			t.Errorf("files: %v", entries)
+		}
+	})
+
+	t.Run("language names are checked", func(t *testing.T) {
+		for _, bad := range []string{"", "ru,en", "rus;eng", "rus,"} {
+			if out, err := convertAudio(t, "--languages", bad, t.TempDir()); err == nil {
+				t.Errorf("%q was accepted: %s", bad, out)
+			}
+		}
+	})
+}

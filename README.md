@@ -42,7 +42,7 @@ media/
         Garden Diaries S01E02.mp4
 ```
 
-- Episodes are matched by `S01E02` or `1x02` in the file name.
+- Episodes are matched by `S01E02`, `S01.E02` or `1x02` in the file name.
 - Season folders are `Season 1`, `Season 01` or `Specials`.
 - Subtitles are `<video name>.srt` or `<video name>.<language>.srt`, saved as
   UTF-8.
@@ -59,7 +59,8 @@ Nothing is re-encoded, so the video has to be something browsers understand.
 | Two or more audio languages | Repackaged into HLS, with a language menu |
 | Text subtitles inside the file | Extracted |
 | HEVC (H.265) video | Plays on some devices only |
-| AC-3 or DTS audio only | Not shown, until you [convert the audio](#convert-audio-that-browsers-cannot-play) |
+| AC-3 or DTS audio only | Not shown, until you [convert the audio](#convert-audio-and-avi-files) |
+| AVI files | Not shown, until you [convert them](#convert-audio-and-avi-files) |
 | 10-bit H.264, older video codecs | Not shown. The `prep` log says why |
 | Picture-based subtitles (DVD, Blu-ray) | Left out |
 
@@ -68,10 +69,11 @@ about as much free space again for those files. Originals are never changed.
 
 For a viewer far away, aim for 8 Mbit/s or less.
 
-### Convert audio that browsers cannot play
+### Convert audio and AVI files
 
-AC-3, E-AC-3, DTS, TrueHD and similar audio can be converted to AAC with
-`scripts/convert-audio.sh`. You run it yourself manually, before `prep`. It needs ffmpeg installed.
+`scripts/convert-audio.sh` converts AC-3, E-AC-3, DTS, TrueHD and similar audio
+to AAC, and AVI files to MP4. You run it yourself manually, before `prep`. It
+needs ffmpeg installed.
 
 ```sh
 scripts/convert-audio.sh /srv/media           # only lists what it would convert
@@ -81,7 +83,8 @@ docker compose up -d --force-recreate         # lets prep and web scan again
 
 You can also name one folder or file.
 
-- Video and subtitles are copied as they are, so only the audio takes time.
+- Except in AVI files, video and subtitles are copied as they are, so only the
+  audio takes time.
 - A track is left alone if a playable track in the same language already exists.
   A commentary track does not count.
 - Surround sound is mixed down to stereo. Add `--surround` to keep up to 5.1.
@@ -89,6 +92,22 @@ You can also name one folder or file.
   ignores. This doubles the space used. Once you have checked the result, delete
   the originals, or use `--delete-originals` to not keep them at all.
 - Videos that stay hidden for another reason, such as 10-bit H.264, are skipped.
+
+AVI files are handled differently:
+
+- `Film.avi` becomes `Film.mp4`, with H.264 video and AAC audio. Re-encoding the
+  video takes much longer than converting audio, and loses a little quality.
+- An existing `Film.mp4` is never overwritten.
+- AVI files usually do not say which language a track is. Name the tracks in
+  order with three-letter codes, and check one result before converting the rest:
+
+  ```sh
+  scripts/convert-audio.sh --apply --languages rus,eng "/srv/media/tv/My Show"
+  ```
+
+- The names apply to every AVI file in that run.
+- `.srt` files next to the video keep working. Subtitles inside an AVI file are
+  left out.
 
 ## Run with Docker Compose
 

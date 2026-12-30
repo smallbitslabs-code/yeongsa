@@ -1,29 +1,39 @@
 #!/usr/bin/env bash
 # Converts audio that browsers cannot play (AC-3, E-AC-3, DTS, TrueHD, PCM and
-# so on) to AAC, so that prep does not hide the video or drop a language.
-# Video and subtitles are copied as they are. Run it by hand, before prep.
+# so on) to AAC, so that prep does not hide the video or drop a language. Video
+# and subtitles are copied as they are.
+# AVI files, which prep does not read, become MP4 with H.264 video and AAC
+# audio. Run it by hand, before prep.
 set -uo pipefail
 
 usage() {
   cat <<'EOF'
 Usage: convert-audio.sh [options] FILE_OR_FOLDER...
 
-Lists the videos (.mkv .mp4 .m4v .mov) whose audio browsers cannot play.
-Nothing changes without --apply.
+Lists the videos (.mkv .mp4 .m4v .mov) whose audio browsers cannot play, and
+all .avi files, which are converted to .mp4. Nothing changes without --apply.
 
   --apply             convert them; each original is kept as <name>.orig
-  --delete-originals  with --apply, replace the originals instead
+  --delete-originals  with --apply, do not keep the originals
   --surround          keep up to 5.1 channels instead of mixing to stereo
+  --languages LIST    name the audio tracks of .avi files, in order: rus,eng
   -h, --help          show this help
 EOF
 }
 
-apply=0 keep=1 surround=0 paths=()
+apply=0 keep=1 surround=0 languages=() paths=()
 while (($#)); do
   case $1 in
     --apply) apply=1 ;;
     --delete-originals) keep=0 ;;
     --surround) surround=1 ;;
+    --languages)
+      # Three letters, which is what MP4 stores.
+      [[ ${2-} =~ ^[a-z]{3}(,[a-z]{3})*$ ]] ||
+        { echo "--languages needs three-letter codes such as rus,eng" >&2; exit 2; }
+      IFS=, read -r -a languages <<<"$2"
+      shift
+      ;;
     -h | --help) usage && exit 0 ;;
     --) shift && paths+=("$@") && break ;;
     -*) echo "unknown option: $1" >&2 && usage >&2 && exit 2 ;;
@@ -66,9 +76,15 @@ playable() {
   case $1 in aac | mp3 | opus | flac) return 0 ;; *) return 1 ;; esac
 }
 
-# convert FILE ARGS... writes a new file next to FILE, checks it, then swaps it in.
+# Where an AVI file is converted to.
+mp4_name() {
+  printf '%s.mp4' "${1%.*}"
+}
+
+# convert FILE ARGS... writes a new file next to FILE, checks it, then swaps it
+# in. An AVI file gets a new name, so its MP4 goes beside it.
 convert() {
-  local file=$1 ext=${1##*.} dir map=(-map 0) flags=()
+  local file=$1 ext=${1##*.} out=$1 dir map=(-map 0) flags=()
   shift
   dir=$(dirname -- "$file")
   if ((keep)) && [[ -e $file.orig ]]; then
@@ -76,6 +92,12 @@ convert() {
     return
   fi
   case ${ext,,} in
+    avi)
+      out=$(mp4_name "$file")
+      # Only video and audio: AVI can hold things that MP4 cannot.
+      map=(-map 0:v:0 -map "0:a?")
+      flags=(-movflags +faststart)
+      ;;
     mp4 | m4v | mov)
       # Data tracks such as timecodes cannot always be copied.
       map=(-map 0:v -map 0:a -map "0:s?")
@@ -83,7 +105,7 @@ convert() {
       ;;
   esac
   # A hidden name, so that prep and web never see a half-written file.
-  tmp="$dir/.convert-audio.$$.$ext"
+  tmp="$dir/.convert-audio.$$.${out##*.}"
   if ! ffmpeg -nostdin -v error -stats -y -protocol_whitelist file -i "file:$file" \
     "${map[@]}" -c copy "$@" "${flags[@]}" "file:$tmp"; then
     fail "$file" "ffmpeg could not convert it"
@@ -91,6 +113,8 @@ convert() {
     fail "$file" "the result is shorter than the original, which may be damaged"
   elif ! chmod --reference="$file" -- "$tmp"; then
     fail "$file" "could not set permissions"
+  elif [[ $out != "$file" ]]; then
+    add_beside "$file" "$out"
   elif ((keep)) && ! mv -n -- "$file" "$file.orig"; then
     fail "$file" "could not keep the original"
   elif ! mv -f -- "$tmp" "$file"; then
@@ -101,8 +125,21 @@ convert() {
   tmp=""
 }
 
+# add_beside FILE OUT names the new file OUT, then retires FILE.
+add_beside() {
+  # OUT may have appeared while ffmpeg ran.
+  if ! mv -n -- "$tmp" "$2" || [[ -e $tmp ]]; then
+    fail "$1" "could not create $2"
+  elif ((keep)); then
+    mv -n -- "$1" "$1.orig" || fail "$1" "could not rename the original"
+  else
+    rm -f -- "$1" || fail "$1" "could not delete the original"
+  fi
+}
+
 check() {
-  local file=$1 info line video="" pix="" i key value
+  local file=$1 info line video="" pix="" i key value avi=0
+  [[ ${file,,} == *.avi ]] && avi=1
   local -a type=() codec=() fmt=() channels=() lang=() title=() extra=() cover=()
   checked=$((checked + 1))
   if ! info=$(probe "$file" -of flat -show_entries \
@@ -146,10 +183,32 @@ check() {
     esac
   done
 
-  local args=() what=() n=0 name rate
+  local args=() what=() n=0 name rate needed
+  if ((avi)); then
+    if [[ -z $video ]]; then
+      echo "SKIP     $file: not converted, because it has no video"
+      return
+    fi
+    if [[ -e $(mp4_name "$file") ]]; then
+      echo "SKIP     $file: not converted, because $(mp4_name "$file") already exists"
+      return
+    fi
+    # Re-encoded even if it is H.264 already: copied out of AVI, the timing is
+    # often wrong. MP4 needs even dimensions.
+    what+=("$video video")
+    args+=(-c:v libx264 -crf 20 -pix_fmt yuv420p -filter:v "scale=trunc(iw/2)*2:trunc(ih/2)*2")
+  fi
   for i in "${audio[@]}"; do
     name=${lang[i]:-und}
-    if ! playable "${codec[i]:-}" && [[ -z ${covered[$name]:-} ]]; then
+    needed=0
+    if ((avi)); then
+      # Only AAC is certain to play in every browser once in an MP4.
+      [[ ${codec[i]:-} == aac ]] || needed=1
+      [[ -z ${languages[n]:-} ]] || args+=("-metadata:s:a:$n" "language=${languages[n]}")
+    elif ! playable "${codec[i]:-}" && [[ -z ${covered[$name]:-} ]]; then
+      needed=1
+    fi
+    if ((needed)); then
       what+=("${codec[i]:-unknown} ($name, ${channels[i]:-?} channels)")
       rate=192k
       args+=("-c:a:$n" aac)
@@ -168,14 +227,17 @@ check() {
   done
   ((${#what[@]})) || return 0
 
-  # Converting is pointless if prep would hide the video anyway.
+  # Converting is pointless if prep would hide the video anyway. The video of
+  # an AVI file is converted too.
   local hidden=""
-  case $video in
-    h264) [[ -z $pix || $pix == yuv420p || $pix == yuvj420p ]] || hidden="$pix H.264 video" ;;
-    hevc | vp9 | av1) ;;
-    "") hidden="no video" ;;
-    *) hidden="$video video" ;;
-  esac
+  if ((!avi)); then
+    case $video in
+      h264) [[ -z $pix || $pix == yuv420p || $pix == yuvj420p ]] || hidden="$pix H.264 video" ;;
+      hevc | vp9 | av1) ;;
+      "") hidden="no video" ;;
+      *) hidden="$video video" ;;
+    esac
+  fi
   if [[ -n $hidden ]]; then
     echo "SKIP     $file: not converted, because prep would still hide it ($hidden)"
     return
@@ -185,6 +247,9 @@ check() {
   local list
   printf -v list '%s, ' "${what[@]}"
   echo "CONVERT  $file: ${list%, }"
+  if ((avi && ${#audio[@]} > 1 && ${#audio[@]} > ${#languages[@]})); then
+    echo "         ${#audio[@]} audio tracks: name them with --languages, for example rus,eng"
+  fi
   ((!apply)) || convert "$file" "${args[@]}"
 }
 
@@ -197,7 +262,7 @@ for path in "${paths[@]}"; do
     while IFS= read -r -d '' file <&3; do
       check "$file"
     done 3< <(find -H "$path" -mindepth 1 -name '.*' -prune -o -type f \
-      \( -iname '*.mkv' -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' \) -print0 | sort -z)
+      \( -iname '*.mkv' -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.avi' \) -print0 | sort -z)
   else
     fail "$path" "no such file or folder"
   fi
