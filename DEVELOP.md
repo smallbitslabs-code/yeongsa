@@ -68,7 +68,7 @@ internal/server      the read-only HTTP server
 internal/subtitle    SRT to WebVTT
 internal/prep        ffmpeg work and artwork
 internal/tmdb        TMDB client
-scripts              image smoke test, audio converter run by hand
+scripts              image smoke test, audio and AVI converter run by hand
 web/static           the frontend (vanilla JS and CSS)
 web/test, e2e        frontend and browser tests
 caddy-duckdns        Caddy plus the DuckDNS plugin, its own Go module
@@ -259,7 +259,7 @@ sudo docker run --rm --read-only -v /srv/media:/media:ro --user 65534:65534 \
 | Task | Command, run in the `yeongsa` folder |
 |---|---|
 | Added or changed files, or `.env` | `sudo docker compose up -d --force-recreate` |
-| A video has AC-3 or DTS audio | [`scripts/convert-audio.sh`](README.md#convert-audio-that-browsers-cannot-play), then recreate |
+| AC-3 or DTS audio, or an AVI file | [`scripts/convert-audio.sh`](README.md#convert-audio-and-avi-files), then recreate |
 | See what went wrong | `sudo docker compose logs prep web caddy` |
 | Stop | `sudo docker compose down` |
 | Update | `git pull`, then `sudo docker compose pull --ignore-buildable caddy` and `sudo docker compose up -d --build --force-recreate` |
